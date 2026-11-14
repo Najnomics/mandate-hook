@@ -12,16 +12,48 @@ export const anvil = defineChain({
   rpcUrls: { default: { http: [process.env.NEXT_PUBLIC_ANVIL_RPC ?? "http://127.0.0.1:8645"] } },
 });
 
-export const CHAINS: Record<number, Chain> = { 31337: anvil, 11155111: sepolia, 1301: unichainSepolia };
-export const CHAIN_NAMES: Record<number, string> = { 31337: "Anvil (local)", 11155111: "Ethereum Sepolia", 1301: "Unichain Sepolia" };
+export const lasna = defineChain({
+  id: 5318007,
+  name: "Reactive Lasna",
+  nativeCurrency: { name: "REACT", symbol: "REACT", decimals: 18 },
+  rpcUrls: { default: { http: [process.env.NEXT_PUBLIC_RPC_5318007 ?? "https://lasna-rpc.rnk.dev/"] } },
+  blockExplorers: { default: { name: "Reactscan", url: "https://lasna-omni.reactscan.net" } },
+});
+
+export const CHAINS: Record<number, Chain> = { 31337: anvil, 11155111: sepolia, 1301: unichainSepolia, 5318007: lasna };
+export const CHAIN_NAMES: Record<number, string> = {
+  31337: "Anvil (local)", 11155111: "Ethereum Sepolia", 1301: "Unichain Sepolia", 5318007: "Reactive Lasna",
+};
+
+export const EXPLORERS: Record<number, string> = {
+  1301: process.env.NEXT_PUBLIC_EXPLORER_1301 ?? "https://sepolia.uniscan.xyz",
+  11155111: "https://sepolia.etherscan.io",
+  5318007: "https://lasna-omni.reactscan.net",
+  31337: "",
+};
+
+export const explorerAddress = (chainId: number, address: string) =>
+  EXPLORERS[chainId] ? `${EXPLORERS[chainId]}/address/${address}` : "";
+export const explorerTx = (chainId: number, hash: string) =>
+  EXPLORERS[chainId] ? `${EXPLORERS[chainId]}/tx/${hash}` : "";
 
 export type Deployment = {
   chainId: number; poolManager: Address; hook: Address; lens: Address; token0: Address; token1: Address;
   weth: Address; usdc: Address; owner: Address; curator: Address; poolId: `0x${string}`; centreTick: number;
-  swapRouter: Address; rsc?: Address; callback?: Address; callbackProxy?: Address;
+  swapRouter: Address; rsc?: Address; callback?: Address; callbackProxy?: Address; reactiveChainId?: number;
 };
 
 export const DEPLOYMENTS = deployments as unknown as Record<string, Deployment>;
+
+/** Prefer an explicit env override, then Unichain Sepolia if deployed, then any available chain. */
+export function defaultChainId(): number {
+  const env = process.env.NEXT_PUBLIC_DEFAULT_CHAIN_ID;
+  if (env && DEPLOYMENTS[env]) return Number(env);
+  if (DEPLOYMENTS["1301"]) return 1301;
+  if (DEPLOYMENTS["11155111"]) return 11155111;
+  const ids = Object.keys(DEPLOYMENTS);
+  return ids.length ? Number(ids[0]) : 31337;
+}
 
 export function publicClientFor(chainId: number): PublicClient {
   const chain = CHAINS[chainId];
@@ -66,6 +98,7 @@ export async function switchInjected(chainId: number) {
     await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: `0x${chainId.toString(16)}` }] });
   } catch {
     const c = CHAINS[chainId];
-    await eth.request({ method: "wallet_addEthereumChain", params: [{ chainId: `0x${chainId.toString(16)}`, chainName: c.name, nativeCurrency: c.nativeCurrency, rpcUrls: c.rpcUrls.default.http }] });
+    const rpc = process.env[`NEXT_PUBLIC_RPC_${chainId}`] ?? c.rpcUrls.default.http[0];
+    await eth.request({ method: "wallet_addEthereumChain", params: [{ chainId: `0x${chainId.toString(16)}`, chainName: c.name, nativeCurrency: c.nativeCurrency, rpcUrls: [rpc] }] });
   }
 }

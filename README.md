@@ -9,11 +9,12 @@ UHI11 (Uniswap Hook Incubator) · theme: **Active Management & Curation** · whi
 
 ![console](docs/console-anvil.png)
 
-**Status:** unaudited hookathon MVP. 104 Foundry tests passing (unit, fuzz, invariant, Reactive e2e). Every judge flow is
-driven through the real UI in headless Chrome with on-chain checks ([docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md),
-[demo video, 6 min](docs/demo/mandate-hook-demo.mp4), [zip](docs/demo/mandate-hook-demo.zip)). Full scripted
-demo runs on a local anvil chain and on a **fork of Unichain Sepolia against the canonical v4 PoolManager**.
-Live testnet addresses: see [Deployments](#deployments).
+**Status:** unaudited hookathon MVP. 104 Foundry tests passing (unit, fuzz, invariant, Reactive e2e). Live on
+**Unichain Sepolia** against the canonical Uniswap v4 PoolManager, with a Reactive Lasna watchdog that already
+delivered a real callback. Addresses and every test transaction: [Testnet deployment](#testnet-deployment).
+A human-voice narration script for the (max 5 minute) video is in [docs/VIDEO_SCRIPT.md](docs/VIDEO_SCRIPT.md).
+The earlier AI-narrated demo is kept only as a local reference and is **not** for submission
+([docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md)).
 
 ---
 
@@ -80,7 +81,8 @@ Full design, sequence and state diagrams, roles, and the threat model are in **[
 | `script/Demo.s.sol`, `script/demo-anvil.sh` | Scripted end-to-end judge demo |
 | `script/DeployReactive.s.sol`, `script/deploy-testnet.sh` | Testnet + Reactive Lasna deployment |
 | `frontend/` | Next.js 16 + viem judge console |
-| `docs/anvil-demo.log`, `docs/unichain-sepolia-fork-demo.log` | Captured demo runs |
+| `docs/anvil-demo.log`, `docs/unichain-sepolia-fork-demo.log` | Captured local / fork demo runs |
+| `docs/VIDEO_SCRIPT.md` | Human-voice narration script (under 5 minutes) for the judges' video |
 
 ## Run it
 
@@ -149,18 +151,106 @@ test/invariant/                6  invariants over 64×50 random deposit/withdraw
 Other sponsors (EigenLayer, Fhenix, Circle, Ink, Across) were deliberately **not** integrated: none is essential to
 the mechanism, and cosmetic integrations would dilute it.
 
-## Deployments
+## Testnet deployment
 
-| Network | Contract | Address |
+Live on **Unichain Sepolia** (chain 1301). Explorer: [sepolia.uniscan.xyz](https://sepolia.uniscan.xyz). Verified source also on [Blockscout](https://unichain-sepolia.blockscout.com/) and [Sourcify](https://sourcify.dev/).
+
+The stack talks to the official Uniswap v4 contracts (PoolManager `0x00B036B58a818B1BC34d502D3fE730Db729e62AC`, PositionManager `0xf969Aee60879C54bAAed9F3eD26147Db216Fd664`, Hookmate V4 router `0x9cD2b0a732dd5e023a5539921e0FD1c30E198Dba`) and the official Reactive callback proxy `0x775c9B990ADe401060B78D0e98684eEf8d2466C1`.
+
+### Contracts
+
+| Contract | Network | Address |
 |---|---|---|
-| anvil / Unichain Sepolia fork | full stack | reproducible via the scripts above (`docs/*.log`) |
-| Ethereum Sepolia | MandateHook / pool / RSC | _pending: deployer wallet not yet funded_ |
+| MandateHook (CREATE2) | Unichain Sepolia | [`0x9054db4444555AA01155dCEb540728791F8c3A40`](https://sepolia.uniscan.xyz/address/0x9054db4444555AA01155dCEb540728791F8c3A40) ([verified](https://unichain-sepolia.blockscout.com/address/0x9054db4444555AA01155dCEb540728791F8c3A40?tab=contract)) |
+| MandateLens | Unichain Sepolia | [`0xbAd19055CACcf848F208d199427fa65428a10f36`](https://sepolia.uniscan.xyz/address/0xbAd19055CACcf848F208d199427fa65428a10f36) ([verified](https://unichain-sepolia.blockscout.com/address/0xbAd19055CACcf848F208d199427fa65428a10f36?tab=contract)) |
+| MandateSentinelCallback | Unichain Sepolia | [`0x9F1Be8359C6aC39669DAC7261342CaC01AC87064`](https://sepolia.uniscan.xyz/address/0x9F1Be8359C6aC39669DAC7261342CaC01AC87064) ([verified](https://unichain-sepolia.blockscout.com/address/0x9F1Be8359C6aC39669DAC7261342CaC01AC87064?tab=contract)) |
+| mUSDC (mock, token0) | Unichain Sepolia | [`0x2CEFEA022CBb340Ecec2Cc91981bC40c26f68E18`](https://sepolia.uniscan.xyz/address/0x2CEFEA022CBb340Ecec2Cc91981bC40c26f68E18) |
+| mWETH (mock, token1) | Unichain Sepolia | [`0x9bC1cF12174b6907b736707878686fA39E28e8Da`](https://sepolia.uniscan.xyz/address/0x9bC1cF12174b6907b736707878686fA39E28e8Da) |
+| MandateSentinelReactive (RSC) | Reactive Lasna (5318007) | [`0x9bC1cF12174b6907b736707878686fA39E28e8Da`](https://lasna-omni.reactscan.net/address/0x9bC1cF12174b6907b736707878686fA39E28e8Da) ([Sourcify](https://repo.sourcify.dev/5318007/0x9bC1cF12174b6907b736707878686fA39E28e8Da)) |
+| v4 PoolManager (canonical) | Unichain Sepolia | [`0x00B036B58a818B1BC34d502D3fE730Db729e62AC`](https://sepolia.uniscan.xyz/address/0x00B036B58a818B1BC34d502D3fE730Db729e62AC) |
+| Reactive callback proxy (canonical) | Unichain Sepolia | [`0x775c9B990ADe401060B78D0e98684eEf8d2466C1`](https://sepolia.uniscan.xyz/address/0x775c9B990ADe401060B78D0e98684eEf8d2466C1) |
 
-Canonical addresses used: PoolManager Unichain Sepolia `0x00B036B58a818B1BC34d502D3fE730Db729e62AC`, Ethereum Sepolia
-`0xE03A1074c86CFeDd5C142C4F04F1a1536e203543`. Reactive callback proxy Unichain Sepolia
-`0x775c9B990ADe401060B78D0e98684eEf8d2466C1`, Ethereum Sepolia `0xAa14d9Cd0f788Ca23d11805986C1d8bd035D23b4`.
+- **PoolId:** `0x6c173536d719d2323ef4a8723b2abe381799d02d9da3723a4134a6f85c6278bb`
+- **Fee / spacing:** 0.30% / 60
+- **Owner & curator (demo key):** `0xFdD615fBF1C63E7AaC3dEf820417C86Df34B689f`
+- **Note:** the RSC on Lasna and the mock mWETH on Unichain Sepolia share the same address because both were the first `CREATE` from that wallet on their chain. They are different contracts on different networks.
 
-Deploy: `CHAIN=sepolia KEY_FILE=/path/to/key ./script/deploy-testnet.sh` (reads the key from a file and never prints it).
+### Test transactions
+
+Every action below is a real Unichain Sepolia (or Lasna / Base Sepolia faucet) transaction.
+
+| Purpose | Tx |
+|---|---|
+| Deploy mock mWETH | [0x88cc0698…](https://sepolia.uniscan.xyz/tx/0x88cc0698826710bea50dd8fcc797046db69f4d6bf103024be24c1c9bb864253f) |
+| Deploy mock mUSDC | [0xeacf331f…](https://sepolia.uniscan.xyz/tx/0xeacf331f916745440c4c10dd8ff6b6eaf9ef44db094cafe6f010cb937a35a6be) |
+| Mint mWETH to deployer | [0x85e32f1d…](https://sepolia.uniscan.xyz/tx/0x85e32f1d9c68294f06a17294be120199871218f0e4a373e5513cbb881b2426f0) |
+| Mint mUSDC to deployer | [0xc17f5acb…](https://sepolia.uniscan.xyz/tx/0xc17f5acbeefb0b623f5da80434748111ea67da494fbf6910e8f89a3b27b19f58) |
+| Deploy MandateHook (CREATE2) | [0xfe145c76…](https://sepolia.uniscan.xyz/tx/0xfe145c76bb8151791aea35e377282c102d974216fe8c2b60fdf6701fc4578a72) |
+| Initialise the v4 pool | [0x6bce438e…](https://sepolia.uniscan.xyz/tx/0x6bce438ec05cadcfec730a1f098bf66b25586990a8fb0159eef5bcf2f99b7a1b) |
+| Set the initial tick range | [0x41de687b…](https://sepolia.uniscan.xyz/tx/0x41de687b724c6424b289e16db4e67c9311e30fac739d4d9b4789f1bb429a231a) |
+| Approve hook to spend mWETH | [0xb4947af4…](https://sepolia.uniscan.xyz/tx/0xb4947af43a6b06aa6585f3a5e21ba058dcbe5cee85aa67a275d6e1164fbb5375) |
+| Approve hook to spend mUSDC | [0x645c624e…](https://sepolia.uniscan.xyz/tx/0x645c624e48016308cc15043f8bdcac0a2eed09c08f1cb345b2afee767fb359e6) |
+| Seed the vault (first deposit) | [0xea8eab6b…](https://sepolia.uniscan.xyz/tx/0xea8eab6b03bf1f05abbd16c4704d688d3d41e94a400b85b86490e439cda42623) |
+| Approve router to spend mWETH | [0x7661d2f7…](https://sepolia.uniscan.xyz/tx/0x7661d2f7aa8bcdc9c3aa2fbba8c5a2ef8be9eba3f4266724f2460745c227faaf) |
+| Approve router to spend mUSDC | [0x5814050a…](https://sepolia.uniscan.xyz/tx/0x5814050af8d76184973c1fb55f993803dadc85fc58ebc381b1e974478ec321e1) |
+| Deploy MandateLens | [0xedd4f345…](https://sepolia.uniscan.xyz/tx/0xedd4f3452213db80d6a5146962a83d83b587a0fbdb044ab95e80d9fb77845a7e) |
+| Request lREACT from the Base Sepolia faucet (0.02 ETH → 2 lREACT) | [0x15646c66…](https://sepolia.basescan.org/tx/0x15646c6678771eb560eaed917d87433802fd712dd914bb0ddc5e3c19c59c06cf) |
+| Deploy MandateSentinelReactive on Lasna | [0x6a2eaa9e…](https://lasna-omni.reactscan.net/tx/0x6a2eaa9e55412b5b55ff37e9aafec48cb6c299651f8ba0423d85c0fb1abd9e2c) |
+| Deploy MandateSentinelCallback (funded with 0.003 ETH) | [0xe80fff3b…](https://sepolia.uniscan.xyz/tx/0xe80fff3b9c8462822bcc369644ac38e06079a7ed6f73022a511132fc34569f58) |
+| Register the callback as a hook sentinel | [0x687bdff6…](https://sepolia.uniscan.xyz/tx/0x687bdff6edd095c3f2fc7f2bd2c0b7cc91aeba1bd90f4b16df7629e71dd4004a) |
+| Wire RSC `setRecipient` to the callback (Lasna) | [0x20d8d141…](https://lasna-omni.reactscan.net/tx/0x20d8d141d1b04e542a4670ba1dba7d146ec193407873ec471a241548dd793609) |
+| Extra LP deposit (6k mUSDC + 2 mWETH) | [0xe1f54705…](https://sepolia.uniscan.xyz/tx/0xe1f547056ef75ffc7bb6df9cb677f2db0711086bb17d5905714afd277b428847) |
+| Swap 1 — sell 1 mWETH | [0x1f55221d…](https://sepolia.uniscan.xyz/tx/0x1f55221d065d8514ab516591ac2876285999e0349412b53348671398de631e2b) |
+| Swap 2 — buy back with ~3k mUSDC | [0x48064b0b…](https://sepolia.uniscan.xyz/tx/0x48064b0b8fa4646337d33328d024d6a84c7125a49426192e5b0ba64b9e75f8f0) |
+| Swap 3 — sell 1 mWETH | [0x22007dc7…](https://sepolia.uniscan.xyz/tx/0x22007dc789f208ca230816566cd01134017421f299ca3219a398031fb151dc29) |
+| Swap 4 — buy back with ~3k mUSDC | [0x3a2a494c…](https://sepolia.uniscan.xyz/tx/0x3a2a494cfc8c9c8755dd4064635d2b342ea39ef38e12d91f56c169743012e398) |
+| Swap 5 — sell 1 mWETH | [0xe5bceb2c…](https://sepolia.uniscan.xyz/tx/0xe5bceb2c3391a794ace2cf9e0fe1dcddff4a498ffb336ab7021ea85c1783607a) |
+| Swap 6 — buy back with ~3k mUSDC | [0x101ae7ec…](https://sepolia.uniscan.xyz/tx/0x101ae7ec23037edb0e12d7efa24c0e4f601e8f137ff6cab3508704146aa3e70e) |
+| Swap 7 — sell 1 mWETH | [0x44c00e9b…](https://sepolia.uniscan.xyz/tx/0x44c00e9b0365382f429b2cf29da3402a6a169b5177abe7a10262b3b53e61a3df) |
+| Swap 8 — buy back with ~3k mUSDC | [0x96ba85dc…](https://sepolia.uniscan.xyz/tx/0x96ba85dc90ae894da812f371029b39f8d209f862132d5084f9805fedfc50c07d) |
+| Curator-signed on-mandate rebalance (executed) | [0x760742f1…](https://sepolia.uniscan.xyz/tx/0x760742f1fe8c74305abe916b5dcde9f239cdd07a3a01fc525adf8068c0319bcc) |
+| Red team: valid signature, out-of-band dump range → strike 1 (not executed) | [0x0434bab2…](https://sepolia.uniscan.xyz/tx/0x0434bab28dc8492776f42ac426deed3d32458ca1f35dab7b5b80606e7fe4246e) |
+| Red team: ultra-narrow range → strike 2, curator quarantined | [0x5f23d3b6…](https://sepolia.uniscan.xyz/tx/0x5f23d3b64eca2da80d86c39ee6335c236fbcac25bd5d046ebad7c0845b857729) |
+| Crash swap: sell 9 mWETH (~356 tick move, Reactive shock) | [0x914d44fd…](https://sepolia.uniscan.xyz/tx/0x914d44fd5e93121efe0897b68a99a9c0996ff0e1203675b813e37c2358577b8c) |
+| Permissionless `checkpoint()` after the crash | [0xa6b00ef3…](https://sepolia.uniscan.xyz/tx/0xa6b00ef35cdf171431368226dc57d85110616a052dd12320fd417baecabbc63f) |
+| Reactive callback: `onShock` via official proxy, sentinel freeze | [0xa27f7717…](https://sepolia.uniscan.xyz/tx/0xa27f7717b6afbc800eac0ce6974c005d535e3bfd36f4eed5ea31019b99fa9b62) |
+| Owner queues a looser mandate (exit-window timelock) | [0xec02275c…](https://sepolia.uniscan.xyz/tx/0xec02275c04856df6d1c18249a7c880b0ac1e8ac34be99d48d0d018b05f5de07e) |
+| LP withdraws half their shares while the breaker is on | [0x060925fb…](https://sepolia.uniscan.xyz/tx/0x060925fbb7275de1c6a5b201edb924e52f9b8115ecdf732eb984ab1ad751200a) |
+| Frontend console: permissionless checkpoint (Playwright e2e) | [0x3bb977fe…](https://sepolia.uniscan.xyz/tx/0x3bb977fe6e18b5730c2956a0be90f9276e5a8d5048d7a7db2ce18ff66fae0737) |
+
+What the live state proved:
+
+- Signed on-mandate rebalance executed; range moved to `[-81000, -79200]`.
+- Two valid off-mandate intents became strikes and **quarantined** the curator key.
+- The Lasna RSC saw the ~356-tick crash (`swapsSeen = 9`, `shocks = 1`) and the official callback proxy delivered `onShock` (`shocksReceived = 1`), freezing the curator (`BreakerTripped` reason Sentinel).
+- An LP withdrew half their shares during the freeze. Exit worked.
+- A looser mandate was queued and cannot execute until the one-hour exit window ends.
+- The **drawdown breaker did not trip**: NAV per share dropped well under the 4% `maxDrawdownBps` threshold. The crash was used to drive the Reactive shock, not a 4% NAV decline.
+
+Redeploy: `CHAIN=unichain KEY_FILE=/path/to/key ./script/deploy-testnet.sh` (reads the key from a file and never prints it). lREACT for the Lasna leg can be requested from the Base Sepolia faucet `0x2afaFD298b23b62760711756088F75B7409f5967` (1 ETH → 100 lREACT) or the Ethereum Sepolia faucet `0x9b9BB25f1A81078C544C829c5EB7822d747Cf434`.
+
+### Frontend (Vercel)
+
+The judge console lives in `frontend/`. Anvil remains a dropdown option when `deployments/31337.json` is present; the default network is Unichain Sepolia.
+
+| Setting | Value |
+|---|---|
+| Root directory | `frontend` |
+| Build command | `npm run build` |
+| Install command | `npm install` |
+| Framework | Next.js (`frontend/vercel.json`) |
+
+Environment variables (also in `frontend/.env.example`):
+
+| Name | Value |
+|---|---|
+| `NEXT_PUBLIC_DEFAULT_CHAIN_ID` | `1301` |
+| `NEXT_PUBLIC_RPC_1301` | `https://sepolia.unichain.org` |
+| `NEXT_PUBLIC_RPC_5318007` | `https://lasna-rpc.rnk.dev/` |
+| `NEXT_PUBLIC_EXPLORER_1301` | `https://sepolia.uniscan.xyz` |
+| `NEXT_PUBLIC_ANVIL_RPC` | optional, local only |
+
+Do not run `npm run sync` on Vercel — `frontend/src/deployments.json` and the ABIs are already committed. Local anvil still works with `./script/local-stack.sh` and `NEXT_PUBLIC_ANVIL_RPC`.
 
 ## Judging criteria mapping
 
@@ -169,7 +259,7 @@ Deploy: `CHAIN=sepolia KEY_FILE=/path/to/key ./script/deploy-testnet.sh` (reads 
 | Original idea (30%) | Bounded curator permissions + strike/quarantine stolen-key detector + asymmetric timelock: listed by Atrium as unexplored white space |
 | Unique execution (25%) | Hook-as-vault with external liquidity blocked; EIP-712 intents with 7702/1271 support; EMA oracle in `afterSwap`; Reactive cross-chain watchdog |
 | Impact (20%) | Makes curated liquidity safe to delegate: LPs keep exit rights and notice periods, curators can prove they never overstepped |
-| Functionality (15%) | 104 tests incl. invariants; scripted anvil and canonical-PoolManager fork demos; working console |
+| Functionality (15%) | 104 tests incl. invariants; live Unichain Sepolia + Reactive Lasna deployment with explorer txs; working console |
 | Presentation (10%) | Red-team console, demo script in ARCHITECTURE.md §11 |
 
 ## Known limitations (honest)

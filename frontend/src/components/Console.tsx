@@ -8,8 +8,8 @@ import routerAbiJson from "@/abi/IUniswapV4Router04.json";
 import rscAbiJson from "@/abi/MandateSentinelReactive.json";
 import cbAbiJson from "@/abi/MandateSentinelCallback.json";
 import {
-  ANVIL_KEYS, CHAIN_NAMES, DEPLOYMENTS, INJECTED, injectedProvider, injectedSigner, localSigner, publicClientFor,
-  switchInjected, type Signer,
+  ANVIL_KEYS, CHAIN_NAMES, DEPLOYMENTS, INJECTED, defaultChainId, explorerAddress, explorerTx, injectedProvider,
+  injectedSigner, localSigner, publicClientFor, switchInjected, type Signer,
 } from "@/lib/chain";
 import { FREEZE, VIOLATIONS, VIOLATION_HELP, align, checkIntent, fmt, parseAmount, wethPrice, type Mandate } from "@/lib/mandate";
 import { revertReason } from "@/lib/errors";
@@ -26,7 +26,7 @@ type VaultState = {
   epochStart: bigint; epochRebalances: number; epochShift: number; hasPendingMandate: boolean; pendingMandateEta: bigint;
   pendingCurator: Address; pendingCuratorEta: bigint; totalRebalances: bigint; totalViolations: bigint;
 };
-type Ev = { name: string; block: bigint; args: Record<string, unknown> };
+type Ev = { name: string; block: bigint; args: Record<string, unknown>; tx?: `0x${string}` };
 type Acct = { t0: bigint; t1: bigint; shares: bigint; a0: bigint; a1: bigint; r0: bigint; r1: bigint; eth: bigint };
 type Reactive = { swapsSeen: bigint; shocks: bigint; anchorTick: number; received: bigint } | null;
 
@@ -39,7 +39,7 @@ const INTENT_TYPES = {
 
 export default function Console() {
   const chainIds = Object.keys(DEPLOYMENTS).map(Number);
-  const [chainId, setChainId] = useState<number>(chainIds.includes(11155111) ? 11155111 : chainIds[0] ?? 31337);
+  const [chainId, setChainId] = useState<number>(defaultChainId());
   const dep = DEPLOYMENTS[String(chainId)];
   const pc = useMemo(() => publicClientFor(chainId), [chainId]);
   const [signer, setSigner] = useState<Signer | null>(null);
@@ -63,6 +63,7 @@ export default function Console() {
   const [newCurator, setNewCurator] = useState("");
   const [busy, setBusy] = useState<string>("");
   const lock = useRef(false);
+  const eventCursor = useRef<bigint | null>(null);
 
   const [logTotal, setLogTotal] = useState(0);
   const [toast, setToast] = useState<{ text: string; ok: boolean; id: number } | null>(null);
@@ -129,25 +130,56 @@ export default function Console() {
       setAcct({ t0, t1, shares: sh, a0, a1, r0, r1, eth });
     }
     if (dep.rsc && dep.callback) {
-      const [sw, sk, an, rc] = await Promise.all([
-        pc.readContract({ address: dep.rsc, abi: rscAbi, functionName: "swapsSeen" }),
-        pc.readContract({ address: dep.rsc, abi: rscAbi, functionName: "shocks" }),
-        pc.readContract({ address: dep.rsc, abi: rscAbi, functionName: "anchorTick" }),
-        pc.readContract({ address: dep.callback, abi: cbAbi, functionName: "shocksReceived" }),
-      ]);
-      setReactive({ swapsSeen: sw as bigint, shocks: sk as bigint, anchorTick: Number(an), received: rc as bigint });
+      try {
+        const rscChain = dep.reactiveChainId ?? (chainId === 31337 ? 31337 : 5318007);
+        const rscPc = rscChain === chainId ? pc : publicClientFor(rscChain);
+        const [sw, sk, an, rc] = await Promise.all([
+          rscPc.readContract({ address: dep.rsc, abi: rscAbi, functionName: "swapsSeen" }),
+          rscPc.readContract({ address: dep.rsc, abi: rscAbi, functionName: "shocks" }),
+          rscPc.readContract({ address: dep.rsc, abi: rscAbi, functionName: "anchorTick" }),
+          pc.readContract({ address: dep.callback, abi: cbAbi, functionName: "shocksReceived" }),
+        ]);
+        setReactive({ swapsSeen: sw as bigint, shocks: sk as bigint, anchorTick: Number(an), received: rc as bigint });
+      } catch {
+        /* RSC lives on Lasna; a flaky testnet RPC should not blank the rest of the console. */
+      }
     }
-    const latest = blk.number;
-    const from = latest > 9000n ? latest - 9000n : 0n;
-    const logs = (await pc.getContractEvents({ address: dep.hook, abi: hookAbi, fromBlock: from, toBlock: latest })) as unknown as { eventName: string; args?: Record<string, unknown>; blockNumber: bigint }[];
-    const keep = ["Rebalanced", "MandateViolation", "CuratorQuarantined", "BreakerTripped", "MandateQueued", "MandateUpdated", "MandateCancelled", "Deposited", "Withdrawn", "CuratorProposed", "CuratorAccepted", "CuratorRevoked", "BreakerReset", "Checkpoint"];
-    setEvents(logs.filter((l) => keep.includes(l.eventName)).reverse().slice(0, 40).map((l) => ({ name: l.eventName, block: l.blockNumber, args: l.args ?? {} })));
+    try {
+      const latest = blk.number;
+      // Public Unichain Sepolia RPCs cap eth_getLogs at 1000 blocks. Anvil has no such cap.
+      const maxSpan = chainId === 31337 ? 20_000n : 999n;
+      const lookback = chainId === 31337 ? 20_000n : 7_992n; // first paint only: ~2 hours on Unichain
+      const from = eventCursor.current != null
+        ? eventCursor.current + 1n
+        : (latest > lookback ? latest - lookback : 0n);
+      if (from <= latest) {
+        const keep = ["Rebalanced", "MandateViolation", "CuratorQuarantined", "BreakerTripped", "MandateQueued", "MandateUpdated", "MandateCancelled", "Deposited", "Withdrawn", "CuratorProposed", "CuratorAccepted", "CuratorRevoked", "BreakerReset", "Checkpoint"];
+        const collected: { eventName: string; args?: Record<string, unknown>; blockNumber: bigint; transactionHash?: `0x${string}` }[] = [];
+        for (let start = from; start <= latest; start += maxSpan) {
+          const end = start + maxSpan - 1n > latest ? latest : start + maxSpan - 1n;
+          const chunk = (await pc.getContractEvents({ address: dep.hook, abi: hookAbi, fromBlock: start, toBlock: end })) as unknown as typeof collected;
+          collected.push(...chunk);
+        }
+        const mapped = collected.filter((l) => keep.includes(l.eventName)).map((l) => ({ name: l.eventName, block: l.blockNumber, args: l.args ?? {}, tx: l.transactionHash }));
+        if (mapped.length) {
+          setEvents((prev) => {
+            const seen = new Set(prev.map((e) => `${e.tx ?? ""}:${e.name}:${e.block}`));
+            const add = mapped.filter((e) => !seen.has(`${e.tx ?? ""}:${e.name}:${e.block}`));
+            return [...add.reverse(), ...prev].slice(0, 40);
+          });
+        }
+        eventCursor.current = latest;
+      }
+    } catch {
+      /* Event backfill is best-effort on public RPCs. */
+    }
     setReadErr("");
-  }, [dep, pc, signer]);
+  }, [dep, pc, signer, chainId]);
 
+  useEffect(() => { eventCursor.current = null; setEvents([]); }, [chainId, dep?.hook]);
   useEffect(() => {
     refresh().catch((e) => setReadErr(revertReason(e)));
-    const id = setInterval(() => refresh().catch((e) => setReadErr(revertReason(e))), 2000);
+    const id = setInterval(() => refresh().catch((e) => setReadErr(revertReason(e))), 4000);
     return () => clearInterval(id);
   }, [refresh]);
 
@@ -429,6 +461,7 @@ export default function Console() {
                 {events.map((e, i) => (
                   <li key={i} className={["MandateViolation", "CuratorQuarantined", "BreakerTripped", "CuratorRevoked"].includes(e.name) ? "bad" : ""}>
                     <b>{e.name}</b> <span className="muted">#{String(e.block)}</span>{" "}
+                    {e.tx && explorerTx(chainId, e.tx) && <a className="muted" href={explorerTx(chainId, e.tx)} target="_blank" rel="noreferrer">tx</a>}{" "}
                     {e.name === "MandateViolation" && <>{VIOLATIONS[Number(e.args.reason)]} [{String(e.args.tickLower)}, {String(e.args.tickUpper)}]</>}
                     {e.name === "Rebalanced" && <>[{String(e.args.oldLower)}, {String(e.args.oldUpper)}] → [{String(e.args.newLower)}, {String(e.args.newUpper)}]</>}
                     {e.name === "BreakerTripped" && <>{FREEZE[Number(e.args.reason)]}</>}
@@ -440,7 +473,17 @@ export default function Console() {
               <ul className="feed mono" data-testid="log" data-total={logTotal}>{log.map((l, i) => <li key={i}>{l}</li>)}</ul>
             </section>
           </div>
-          <footer className="muted">Hook {dep.hook} · Lens {dep.lens} · Pool {dep.poolId.slice(0, 10)}… · owner {owner.slice(0, 8)}… · nonce {String(st.nonce)}</footer>
+          <footer className="muted" data-testid="contracts">
+            Hook{" "}
+            {explorerAddress(chainId, dep.hook)
+              ? <a href={explorerAddress(chainId, dep.hook)} target="_blank" rel="noreferrer">{dep.hook}</a>
+              : dep.hook}
+            {" · "}Lens{" "}
+            {explorerAddress(chainId, dep.lens)
+              ? <a href={explorerAddress(chainId, dep.lens)} target="_blank" rel="noreferrer">{dep.lens.slice(0, 10)}…</a>
+              : `${dep.lens.slice(0, 10)}…`}
+            {" · "}Pool {dep.poolId.slice(0, 10)}… · owner {owner.slice(0, 8)}… · nonce {String(st.nonce)}
+          </footer>
         </>
       )}
     </main>
