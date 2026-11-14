@@ -1,0 +1,24 @@
+[profile.default]
+bytecode_hash = "none"
+evm_version = "cancun"
+ffi = true
+fs_permissions = [{access = "read-write", path = ".forge-snapshots/"}, {access = "read-write", path = "deployments/"}, {access = "read", path = "./"}]
+libs = ["lib"]
+out = "out"
+solc_version = "0.8.30"
+src = "src"
+via_ir = true
+optimizer = true
+optimizer_runs = 1
+
+[lint]
+exclude_lints = ["screaming-snake-case-immutable", "screaming-snake-case-const"]
+lint_on_build = false
+
+[fuzz]
+runs = 256
+
+[invariant]
+runs = 64
+depth = 50
+fail_on_revert = false
