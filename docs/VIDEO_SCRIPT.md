@@ -2,7 +2,7 @@
 
 Record this in your own voice. Do **not** use an AI voiceover (the official rules require a human voice). Speak naturally, about 130 words a minute. The spoken text below is ~620 words, a little under five minutes.
 
-This script is paced to the **live Unichain Sepolia** console and the explorer transactions already in the README. After you record, send the audio file and we will mux it under a silent screen capture timed to these marks.
+This script is paced to the **live Unichain Sepolia** console at [https://mandate-hook.vercel.app](https://mandate-hook.vercel.app) and the explorer transactions already in the README. After you record, send the audio file and we will mux it under a silent screen capture timed to these marks.
 
 Judges score: Original idea 30% · Unique execution 25% · Impact 20% · Functionality 15% · Presentation 10%. The first two minutes carry the idea, the comparison, and how the hook actually works. The rest is the live proof.
 
@@ -12,7 +12,7 @@ Judges score: Original idea 30% · Unique execution 25% · Impact 20% · Functio
 
 **SAY:** Curated liquidity vaults ask LPs to trust one hot key. That key can move every dollar in the pool, at any time, to any tick range. If it's stolen, or if the curator goes rogue, they can park liquidity out of range and trade against it, churn the position for MEV, or keep "managing" through a crash. Today the only protection is a promise. Mandate Hook turns that promise into code inside the Uniswap v4 pool.
 
-**SHOW:** The live console header: "An investment policy a curator key physically cannot break." Network dropdown set to Unichain Sepolia.
+**SHOW:** Open [https://mandate-hook.vercel.app](https://mandate-hook.vercel.app). The live console header: "An investment policy a curator key physically cannot break." Network dropdown set to Unichain Sepolia.
 
 ---
 
@@ -68,12 +68,13 @@ Judges score: Original idea 30% · Unique execution 25% · Impact 20% · Functio
 
 **SAY:** So that's Mandate Hook. The curator can still do their job, but only inside the policy LPs agreed to. A stolen key gets itself quarantined. A market shock freezes management. And LPs never lose the door. The contracts are verified, the transactions are on Unichain Sepolia, and the code is in the repo. Thank you.
 
-**SHOW:** Footer of the console, hook address [`0x9054db4444555AA01155dCEb540728791F8c3A40`](https://sepolia.uniscan.xyz/address/0x9054db4444555AA01155dCEb540728791F8c3A40). Hold a wide shot of the live dashboard until the thank-you lands, then fade out.
+**SHOW:** Footer of the console, hook address [`0x9054db4444555AA01155dCEb540728791F8c3A40`](https://sepolia.uniscan.xyz/address/0x9054db4444555AA01155dCEb540728791F8c3A40). Hold a wide shot of the live dashboard at [https://mandate-hook.vercel.app](https://mandate-hook.vercel.app) until the thank-you lands, then fade out.
 
 ---
 
 ## Recording notes
 
+- Record against the public production console: [https://mandate-hook.vercel.app](https://mandate-hook.vercel.app).
 - Keep the total video under five minutes. If a section runs long, cut from the explorer dwells, not from the problem / mechanism / comparison.
 - Do not add background music that drowns the voice. A little room tone is fine.
 - If a live panel has moved on (the sentinel cooldown may have expired; the curator stays quarantined), say what the screen actually shows. The event feed and the explorer links are the lasting proof.

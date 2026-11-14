@@ -9,6 +9,8 @@ UHI11 (Uniswap Hook Incubator) · theme: **Active Management & Curation** · whi
 
 ![console](docs/console-anvil.png)
 
+**Live demo:** [https://mandate-hook.vercel.app](https://mandate-hook.vercel.app) — public production console, defaulting to Unichain Sepolia.
+
 **Status:** unaudited hookathon MVP. 104 Foundry tests passing (unit, fuzz, invariant, Reactive e2e). Live on
 **Unichain Sepolia** against the canonical Uniswap v4 PoolManager, with a Reactive Lasna watchdog that already
 delivered a real callback. Addresses and every test transaction: [Testnet deployment](#testnet-deployment).
@@ -217,6 +219,7 @@ Every action below is a real Unichain Sepolia (or Lasna / Base Sepolia faucet) t
 | Owner queues a looser mandate (exit-window timelock) | [0xec02275c…](https://sepolia.uniscan.xyz/tx/0xec02275c04856df6d1c18249a7c880b0ac1e8ac34be99d48d0d018b05f5de07e) |
 | LP withdraws half their shares while the breaker is on | [0x060925fb…](https://sepolia.uniscan.xyz/tx/0x060925fbb7275de1c6a5b201edb924e52f9b8115ecdf732eb984ab1ad751200a) |
 | Frontend console: permissionless checkpoint (Playwright e2e) | [0x3bb977fe…](https://sepolia.uniscan.xyz/tx/0x3bb977fe6e18b5730c2956a0be90f9276e5a8d5048d7a7db2ce18ff66fae0737) |
+| Live Vercel console: permissionless checkpoint (Playwright against production) | [0x2808e12b…](https://sepolia.uniscan.xyz/tx/0x2808e12bee41d270e42ea692a361856ac33ee95f62864f9f4eec1cfe11cfe11e) |
 
 What the live state proved:
 
@@ -229,16 +232,26 @@ What the live state proved:
 
 Redeploy: `CHAIN=unichain KEY_FILE=/path/to/key ./script/deploy-testnet.sh` (reads the key from a file and never prints it). lREACT for the Lasna leg can be requested from the Base Sepolia faucet `0x2afaFD298b23b62760711756088F75B7409f5967` (1 ETH → 100 lREACT) or the Ethereum Sepolia faucet `0x9b9BB25f1A81078C544C829c5EB7822d747Cf434`.
 
+### Live demo
+
+Public production URL: **[https://mandate-hook.vercel.app](https://mandate-hook.vercel.app)**.
+
+The console is wired to the Unichain Sepolia contracts in this section. Playwright headless confirmed the read path (quarantined curator, rebalanced range, pending looser mandate, Reactive shock/callback, Uniscan links) and one write from the live site: permissionless `checkpoint()` at [0x2808e12b…](https://sepolia.uniscan.xyz/tx/0x2808e12bee41d270e42ea692a361856ac33ee95f62864f9f4eec1cfe11cfe11e).
+
 ### Frontend (Vercel)
 
 The judge console lives in `frontend/`. Anvil remains a dropdown option when `deployments/31337.json` is present; the default network is Unichain Sepolia.
 
 | Setting | Value |
 |---|---|
+| Production URL | [https://mandate-hook.vercel.app](https://mandate-hook.vercel.app) |
+| Vercel project | `mandate-hook` (team `nosakhares-projects`) |
+| Git integration | private repo `Najnomics/mandate-hook`, production branch `main` |
 | Root directory | `frontend` |
+| Framework | Next.js |
 | Build command | `npm run build` |
 | Install command | `npm install` |
-| Framework | Next.js (`frontend/vercel.json`) |
+| Deployment Protection | Vercel Authentication on **preview only** (production is public) |
 
 Environment variables (also in `frontend/.env.example`):
 
