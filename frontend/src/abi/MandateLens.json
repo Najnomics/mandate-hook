@@ -1,0 +1,255 @@
+[
+  {
+    "type": "function",
+    "name": "epochView",
+    "inputs": [
+      {
+        "name": "h",
+        "type": "address",
+        "internalType": "contract MandateHook"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "start",
+        "type": "uint64",
+        "internalType": "uint64"
+      },
+      {
+        "name": "rebalances",
+        "type": "uint16",
+        "internalType": "uint16"
+      },
+      {
+        "name": "shift",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getVaultState",
+    "inputs": [
+      {
+        "name": "h",
+        "type": "address",
+        "internalType": "contract MandateHook"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "s",
+        "type": "tuple",
+        "internalType": "struct MandateLens.VaultState",
+        "components": [
+          {
+            "name": "poolBound",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "rangeSet",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "tickLower",
+            "type": "int24",
+            "internalType": "int24"
+          },
+          {
+            "name": "tickUpper",
+            "type": "int24",
+            "internalType": "int24"
+          },
+          {
+            "name": "positionLiquidity",
+            "type": "uint128",
+            "internalType": "uint128"
+          },
+          {
+            "name": "idle0",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "idle1",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "totalShares",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "spotTick",
+            "type": "int24",
+            "internalType": "int24"
+          },
+          {
+            "name": "referenceTick",
+            "type": "int24",
+            "internalType": "int24"
+          },
+          {
+            "name": "sqrtPriceX96",
+            "type": "uint160",
+            "internalType": "uint160"
+          },
+          {
+            "name": "navPerShare",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "hwmNavPerShare",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "curator",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "nonce",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "strikes",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "quarantined",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "drawdownTripped",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "frozenUntil",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "freezeReason",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "epochStart",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "epochRebalances",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "epochShift",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "hasPendingMandate",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "pendingMandateEta",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "pendingCurator",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "pendingCuratorEta",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "totalRebalances",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "totalViolations",
+            "type": "uint256",
+            "internalType": "uint256"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "previewIntent",
+    "inputs": [
+      {
+        "name": "h",
+        "type": "address",
+        "internalType": "contract MandateHook"
+      },
+      {
+        "name": "lo",
+        "type": "int24",
+        "internalType": "int24"
+      },
+      {
+        "name": "hi",
+        "type": "int24",
+        "internalType": "int24"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "v",
+        "type": "uint8",
+        "internalType": "enum MandateLib.Violation"
+      },
+      {
+        "name": "marketOk",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "spot",
+    "inputs": [
+      {
+        "name": "h",
+        "type": "address",
+        "internalType": "contract MandateHook"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "sqrtPriceX96",
+        "type": "uint160",
+        "internalType": "uint160"
+      },
+      {
+        "name": "tick",
+        "type": "int24",
+        "internalType": "int24"
+      }
+    ],
+    "stateMutability": "view"
+  }
+]
