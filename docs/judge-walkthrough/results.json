@@ -1,0 +1,178 @@
+[
+  {
+    "name": "1. Landing page (read-only) and wrong-network guard",
+    "checks": [
+      "PASS read-only dashboard (UI == chain)",
+      "PASS wallet → Injected wallet",
+      "PASS wallet on chain 1 → wrong-network banner shown",
+      "PASS actions disabled on wrong network",
+      "PASS Switch network → banner gone (wallet_switchEthereumChain)",
+      "PASS injected account 0x9965… connected"
+    ],
+    "ok": true,
+    "shots": [
+      "docs/judge-walkthrough/01-landing-readonly.png",
+      "docs/judge-walkthrough/02-wrong-network.png"
+    ]
+  },
+  {
+    "name": "2. LP deposit / withdraw with input validation, double submit and refresh",
+    "checks": [
+      "PASS deposit: Deposit: ✗ insufficient balance (have 0 mWETH / 0 mUSDC). Use \"Mint test tokens\"",
+      "PASS bad input \"abc\" → not a valid number",
+      "PASS bad input \"-1\" → not a valid number",
+      "PASS bad input \"0\" → greater than 0",
+      "PASS bad input \"\" → enter an amount",
+      "PASS bad input \"1.0000000000000000001\" → not a valid number",
+      "PASS mint: Mint test tokens: ✓ confirmed",
+      "PASS deposit: Deposit: ✗ vault not approved for these amounts; click \"Approve vault\"",
+      "PASS approve: Approve vault: ✓ confirmed",
+      "PASS deposit confirmed",
+      "PASS double-click produced exactly ONE Deposited event",
+      "PASS second click logged as ignored",
+      "PASS UI shares = on-chain 939.06",
+      "PASS after page refresh: same wallet + same shares (persisted)",
+      "PASS withdraw 150% rejected client-side",
+      "PASS withdraw: Withdraw 50%: ✓ confirmed",
+      "PASS on-chain shares halved (939.06 → 469.53)",
+      "PASS UI shares updated",
+      "PASS wallet → Fresh LP, no tokens (anvil #4)",
+      "PASS swap: Swap: ✗ insufficient mWETH balance",
+      "PASS withdraw: Withdraw: ✗ you hold no vault shares"
+    ],
+    "ok": true,
+    "shots": [
+      "docs/judge-walkthrough/03-bad-input.png",
+      "docs/judge-walkthrough/04-deposit-done.png",
+      "docs/judge-walkthrough/05-withdraw-half.png"
+    ]
+  },
+  {
+    "name": "3. Curator signed rebalance (keeper relays)",
+    "checks": [
+      "PASS wallet → Curator (anvil #1)",
+      "PASS pre-flight says inside the mandate",
+      "PASS sign-relay: Rebalance: ✓ confirmed",
+      "PASS range now [-81000, -79200] (UI == chain)",
+      "PASS on-chain tickLower = signed tickLower"
+    ],
+    "ok": true,
+    "shots": [
+      "docs/judge-walkthrough/06-rebalance-ok.png"
+    ]
+  },
+  {
+    "name": "4. Stolen key: violations → strikes → quarantine; forged signature; key rotation",
+    "checks": [
+      "PASS wallet → Random attacker / new LP (anvil #2)",
+      "PASS rt-outofband: Dump range below band: ✗ blocked on-chain: OutOfBand → strike recorded",
+      "PASS strike 1 (OutOfBand) (UI == chain)",
+      "PASS chain: strikes = 1, reason OutOfBand",
+      "PASS rt-narrow: Ultra-narrow range: ✗ blocked on-chain: BadWidth → strike recorded → curator QUARANTINED",
+      "PASS strike 2 (BadWidth) → QUARANTINED (UI == chain)",
+      "PASS chain: quarantined, reason BadWidth",
+      "PASS rt-forged: Forged signature: ✗ InvalidSignature",
+      "PASS forged signature reverted: no strike, nonce unchanged",
+      "PASS sign-relay: Rebalance: ✗ CuratorIsQuarantined",
+      "PASS wallet → Owner / LP (anvil #0)",
+      "PASS invalid curator address rejected",
+      "PASS propose-curator: Propose curator: ✓ confirmed",
+      "PASS accept disabled until the exit window passes",
+      "PASS accept-curator: Accept curator: ✓ confirmed",
+      "PASS key re-accepted: strikes 0, active (UI == chain)",
+      "PASS wallet → Random attacker / new LP (anvil #2)",
+      "PASS rt-wide: Whole band: ✗ blocked on-chain: BadWidth → strike recorded",
+      "PASS whole band → BadWidth",
+      "PASS rt-misaligned: Misaligned ticks: ✗ blocked on-chain: BadRange → strike recorded → curator QUARANTINED",
+      "PASS misaligned ticks → BadRange",
+      "PASS quarantined again (UI == chain)",
+      "PASS wallet → Owner / LP (anvil #0)",
+      "PASS propose-curator: Propose curator: ✓ confirmed",
+      "PASS accept-curator: Accept curator: ✓ confirmed"
+    ],
+    "ok": true,
+    "shots": [
+      "docs/judge-walkthrough/07-quarantined.png",
+      "docs/judge-walkthrough/08-forged-rejected.png",
+      "docs/judge-walkthrough/09-curator-timelock.png"
+    ]
+  },
+  {
+    "name": "5. Governance: tighten instantly, loosen behind the exit window; turnover budgets",
+    "checks": [
+      "PASS wallet → Curator (anvil #1)",
+      "PASS sign-relay: Rebalance: ✓ confirmed",
+      "PASS wallet → Random attacker / new LP (anvil #2)",
+      "PASS rt-jump: Big jump: ✗ blocked on-chain: TurnoverShift → strike recorded",
+      "PASS centre jump beyond the shift budget → TurnoverShift",
+      "PASS wallet → Owner / LP (anvil #0)",
+      "PASS tighten: Tighten mandate: ✓ confirmed",
+      "PASS tighten applied instantly (rebalances/epoch 3 → 2)",
+      "PASS UI shows the tighter budget",
+      "PASS wallet → Curator (anvil #1)",
+      "PASS sign-relay: Rebalance: ✓ confirmed",
+      "PASS budget now fully used",
+      "PASS pre-flight predicts TurnoverCount",
+      "PASS sign-relay: Rebalance: ✗ blocked on-chain: TurnoverCount → strike recorded → curator QUARANTINED",
+      "PASS one move too many → TurnoverCount (2nd strike → quarantine)",
+      "PASS UI matches chain (UI == chain)",
+      "PASS wallet → Owner / LP (anvil #0)",
+      "PASS loosen: Propose looser mandate: ✓ confirmed",
+      "PASS looser mandate queued, countdown visible",
+      "PASS chain: pending mandate with ETA",
+      "PASS execute disabled before ETA",
+      "PASS execute-mandate: Execute mandate: ✓ confirmed",
+      "PASS after the exit window anyone executes: band widened on chain",
+      "PASS UI band updated",
+      "PASS propose-curator: Propose curator: ✓ confirmed",
+      "PASS accept-curator: Accept curator: ✓ confirmed"
+    ],
+    "ok": true,
+    "shots": [
+      "docs/judge-walkthrough/10-loosen-timelock.png"
+    ]
+  },
+  {
+    "name": "6. Reactive sentinel: price shock → callback → freeze; LP exits while frozen",
+    "checks": [
+      "PASS swap: Swap sell 8 mWETH: ✓ confirmed",
+      "PASS relayer: RSC saw the Swap log, callback delivered",
+      "PASS UI + chain: breaker = Sentinel",
+      "PASS UI reactive panel shows the delivered callback",
+      "PASS deposits paused while frozen",
+      "PASS wallet → Curator (anvil #1)",
+      "PASS sign-relay: Rebalance: ✗ Frozen(1)",
+      "PASS wallet → Injected wallet",
+      "PASS withdraw: Withdraw 50%: ✓ confirmed",
+      "PASS LP withdrew while frozen (exit never blocked)"
+    ],
+    "ok": true,
+    "shots": [
+      "docs/judge-walkthrough/11-sentinel-frozen.png",
+      "docs/judge-walkthrough/12-withdraw-while-frozen.png"
+    ]
+  },
+  {
+    "name": "7. Drawdown breaker: crash → checkpoint trips → owner reset",
+    "checks": [
+      "PASS wallet → Owner / LP (anvil #0)",
+      "PASS sentinel freeze expired after its cooldown",
+      "PASS swap: Swap sell 20 mWETH: ✓ confirmed",
+      "PASS checkpoint: Drawdown checkpoint: ✓ confirmed",
+      "PASS chain drawdownTripped = true, UI breaker = Drawdown",
+      "PASS wallet → Injected wallet",
+      "PASS withdraw: Withdraw 100%: ✓ confirmed",
+      "PASS LP fully exited while the drawdown breaker is active",
+      "PASS wallet → Curator (anvil #1)",
+      "PASS reset-breaker: Reset breaker: ✗ OwnableUnauthorizedAccount(0x70997970C51812dc3A010C7d01b50e0d17dc79C8)",
+      "PASS wallet → Owner / LP (anvil #0)",
+      "PASS reset-breaker: Reset breaker: ✓ confirmed",
+      "PASS owner reset: breaker armed again"
+    ],
+    "ok": true,
+    "shots": [
+      "docs/judge-walkthrough/13-drawdown-tripped.png",
+      "docs/judge-walkthrough/14-breaker-reset.png"
+    ]
+  }
+]

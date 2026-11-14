@@ -248,9 +248,9 @@ contract MandateHookTest is MandateTestBase {
 
     function test_rebalancePreservesValue() public {
         uint256 s = _deposit(alice, 100 ether, 100 ether);
-        uint256 v0 = hook.totalValueInToken1();
+        uint256 v0 = hook.totalValue();
         _exec(-1800, 600);
-        uint256 v1 = hook.totalValueInToken1();
+        uint256 v1 = hook.totalValue();
         assertApproxEqRel(v1, v0, 0.0001e18);
         vm.prank(alice);
         (uint256 a0, uint256 a1) = hook.withdraw(s, 0, 0, alice);
@@ -649,6 +649,56 @@ contract MandateHookTest is MandateTestBase {
         hook.resetBreaker();
         assertFalse(hook.drawdownTripped());
         assertEq(hook.hwmNavPerShare(), hook.navPerShare());
+    }
+
+    // Regression (judge walkthrough): with WETH as token1 the NAV was always measured in token1, so a WETH crash
+    // made the vault look *richer* and the drawdown breaker could never trip. The numeraire is now configurable.
+    function _redeployWithQuote(bool quoteIsToken0) internal {
+        MandateHook.Config memory cfg = defaultConfig();
+        cfg.quoteIsToken0 = quoteIsToken0;
+        address target = address(HOOK_FLAGS ^ ((quoteIsToken0 ? 0x5550 : 0x5551) << 144));
+        deployCodeTo("MandateHook.sol:MandateHook", abi.encode(poolManager, cfg, defaultMandate()), target);
+        hook = MandateHook(target);
+        key = PoolKey(currency0, currency1, 3000, SPACING, IHooks(address(hook)));
+        pid = key.toId();
+        poolManager.initialize(key, Constants.SQRT_PRICE_1_1);
+        hook.setInitialRange(-1200, 1200);
+        _fund(alice, 1_000 ether);
+        MandateLib.Mandate memory m = defaultMandate();
+        m.maxDrawdownBps = 400;
+        hook.proposeMandate(m);
+    }
+
+    function _crashToken1() internal returns (uint256 hwm, uint256 nav) {
+        _deposit(alice, 100 ether, 100 ether);
+        hwm = hook.hwmNavPerShare();
+        _swap(false, 80 ether); // dump token1 into the pool: token1 price falls
+        vm.warp(block.timestamp + 1 hours);
+        _swap(false, 1);
+        vm.warp(block.timestamp + 1 hours);
+        nav = hook.checkpoint();
+    }
+
+    function test_regression_token1CrashTripsWhenQuoteIsToken0() public {
+        _redeployWithQuote(true);
+        assertTrue(hook.quoteIsToken0());
+        (uint256 hwm, uint256 nav) = _crashToken1();
+        assertLt(nav, hwm * 9600 / 10000);
+        assertTrue(hook.drawdownTripped());
+        assertEq(uint8(hook.freezeReason()), uint8(MandateHook.FreezeReason.Drawdown));
+    }
+
+    function test_regression_token1CrashLooksLikeGainInToken1Numeraire() public {
+        _redeployWithQuote(false);
+        (uint256 hwm, uint256 nav) = _crashToken1();
+        assertGe(nav, hwm); // documents why the numeraire must be the quote asset
+        assertFalse(hook.drawdownTripped());
+    }
+
+    function test_quoteIsToken0NavMatchesToken1NavAtParity() public {
+        _redeployWithQuote(true);
+        _deposit(alice, 100 ether, 100 ether);
+        assertApproxEqRel(hook.totalValue(), 200 ether, 0.001e18); // price 1:1 → same value in either numeraire
     }
 
     function test_hwmRatchetsUp() public {

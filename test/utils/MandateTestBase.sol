@@ -62,6 +62,7 @@ abstract contract MandateTestBase is BaseTest {
             minExitWindow: 1 hours,
             oracleWindow: 30 minutes,
             sentinelCooldown: 1 hours,
+            quoteIsToken0: false,
             name: "Mandate Vault ETH/USDC",
             symbol: "mvETHUSDC"
         });

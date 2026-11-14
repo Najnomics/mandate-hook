@@ -72,6 +72,7 @@ contract DeployMandate is Script, Deployers {
             minExitWindow: 10 minutes,
             oracleWindow: 5 minutes,
             sentinelCooldown: 30 minutes,
+            quoteIsToken0: address(usdc) < address(weth), // drawdown measured in USDC terms
             name: "Mandate Vault mWETH/mUSDC",
             symbol: "mvWETH"
         });

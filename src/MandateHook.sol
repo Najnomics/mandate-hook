@@ -49,6 +49,7 @@ contract MandateHook is BaseHook, ERC20, Ownable2Step, EIP712, ReentrancyGuardTr
         uint32 minExitWindow; // floor for any mandate's exitWindow
         uint32 oracleWindow; // EMA window (seconds)
         uint32 sentinelCooldown; // freeze length on sentinel trip (seconds)
+        bool quoteIsToken0; // NAV / drawdown numeraire (e.g. the stablecoin side)
         string name;
         string symbol;
     }
@@ -83,6 +84,7 @@ contract MandateHook is BaseHook, ERC20, Ownable2Step, EIP712, ReentrancyGuardTr
     uint32 public immutable minExitWindow;
     uint32 public immutable oracleWindow;
     uint32 public immutable sentinelCooldown;
+    bool public immutable quoteIsToken0;
 
     // ------------------------------------------------------------------ state
     PoolKey public poolKey;
@@ -191,6 +193,7 @@ contract MandateHook is BaseHook, ERC20, Ownable2Step, EIP712, ReentrancyGuardTr
         minExitWindow = cfg.minExitWindow;
         oracleWindow = cfg.oracleWindow;
         sentinelCooldown = cfg.sentinelCooldown;
+        quoteIsToken0 = cfg.quoteIsToken0;
         curator = cfg.curator;
         _mandate = initialMandate;
     }
@@ -637,20 +640,21 @@ contract MandateHook is BaseHook, ERC20, Ownable2Step, EIP712, ReentrancyGuardTr
         return int24(_foldEma(block.timestamp) / EMA_SCALE);
     }
 
-    /// @notice NAV per share (1e18) in token1 units at the EMA reference price. Excludes unpoked fees (conservative).
+    /// @notice NAV per share (1e18) in quote-token units at the EMA reference price. Excludes unpoked fees.
     function navPerShare() public view returns (uint256) {
         uint256 supply = totalSupply();
         if (supply == 0 || !poolBound) return 0;
-        return FullMath.mulDiv(totalValueInToken1(), 1e18, supply);
+        return FullMath.mulDiv(totalValue(), 1e18, supply);
     }
 
-    function totalValueInToken1() public view returns (uint256) {
+    /// @notice Vault value in the quote token (token0 or token1, see `quoteIsToken0`) at the EMA reference price.
+    function totalValue() public view returns (uint256) {
         uint160 sqrtRef = TickMath.getSqrtPriceAtTick(referenceTick());
         (uint256 a0, uint256 a1) = _amountsForLiquidity(sqrtRef, positionLiquidity, false);
         a0 += idle0;
         a1 += idle1;
-        uint256 v0 = FullMath.mulDiv(FullMath.mulDiv(a0, sqrtRef, 1 << 96), sqrtRef, 1 << 96);
-        return a1 + v0;
+        if (quoteIsToken0) return a0 + FullMath.mulDiv(FullMath.mulDiv(a1, 1 << 96, sqrtRef), 1 << 96, sqrtRef);
+        return a1 + FullMath.mulDiv(FullMath.mulDiv(a0, sqrtRef, 1 << 96), sqrtRef, 1 << 96);
     }
 
     function freezeReason() external view returns (FreezeReason) {

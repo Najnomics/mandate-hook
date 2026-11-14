@@ -146,7 +146,7 @@ stateDiagram-v2
 ### 6.4 Breaker
 * **Strikes → quarantine** (curator-key compromise detector). Cleared only by installing a curator through the timelock, or immediately by revoking (`curator = 0` = passive mode).
 * **Drawdown**: `checkpoint()` (permissionless; also run after every rebalance and by the Reactive heartbeat) computes
-  NAV/share in token1 at the **EMA** price. Below `HWM·(1 - maxDrawdownBps)` → `drawdownTripped`. Owner reset only.
+  NAV/share in the quote token (`Config.quoteIsToken0`, e.g. USDC) at the **EMA** price. Below `HWM·(1 - maxDrawdownBps)` → `drawdownTripped`. Owner reset only.
 * **Sentinel freeze**: the Reactive watchdog sees a price shock (|Δtick| ≥ threshold within N blocks) on the pool, or on a
   reference pool on another chain, and freezes the curator for `sentinelCooldown`.
 
@@ -179,7 +179,7 @@ Reactive API used: `reactive-lib-omni` (`AbstractReactive`, `SYSTEM = 0x8888…8
 | T12 | Withdrawal lock by breaker | Withdraw path has no breaker checks (invariant) | `invariant_withdrawAlwaysWorks` |
 
 Known limitations (documented honestly): the EMA is a linear time-weighted approximation, not a manipulation-proof
-oracle; the drawdown is measured in token1 numeraire (so it also trips on market crashes, which is intended policy);
+oracle; the drawdown is measured in the quote-token numeraire (so it also trips on market crashes, which is intended policy);
 single pool per hook; ERC-20 only (no native ETH); the curator cannot swap to rebalance inventory (idle remainder sits
 until the next rebalance); unaudited.
 

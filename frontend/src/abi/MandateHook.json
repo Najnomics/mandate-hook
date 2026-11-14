@@ -38,6 +38,11 @@
             "internalType": "uint32"
           },
           {
+            "name": "quoteIsToken0",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
             "name": "name",
             "type": "string",
             "internalType": "string"
@@ -1934,6 +1939,19 @@
   },
   {
     "type": "function",
+    "name": "quoteIsToken0",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "rangeSet",
     "inputs": [],
     "outputs": [
@@ -2121,7 +2139,7 @@
   },
   {
     "type": "function",
-    "name": "totalValueInToken1",
+    "name": "totalValue",
     "inputs": [],
     "outputs": [
       {

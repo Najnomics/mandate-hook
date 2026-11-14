@@ -9,7 +9,9 @@ UHI11 (Uniswap Hook Incubator) · theme: **Active Management & Curation** · whi
 
 ![console](docs/console-anvil.png)
 
-**Status:** unaudited hookathon MVP. 99 Foundry tests passing (unit, fuzz, invariant, Reactive e2e). Full scripted
+**Status:** unaudited hookathon MVP. 104 Foundry tests passing (unit, fuzz, invariant, Reactive e2e). Every judge flow is
+driven through the real UI in headless Chrome with on-chain checks ([docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md),
+[demo video](docs/demo/mandate-hook-demo.mp4)). Full scripted
 demo runs on a local anvil chain and on a **fork of Unichain Sepolia against the canonical v4 PoolManager**.
 Live testnet addresses: see [Deployments](#deployments).
 
@@ -84,7 +86,7 @@ Full design, sequence and state diagrams, roles, and the threat model are in **[
 
 ```bash
 git clone --recurse-submodules git@github.com:Najnomics/mandate-hook.git && cd mandate-hook
-forge test                       # 99 tests
+forge test                       # 104 tests
 ./script/demo-anvil.sh           # boots anvil on :8645, deploys, runs the full story
 ```
 
@@ -99,22 +101,37 @@ anvil --fork-url https://sepolia.unichain.org --port 8646 &
 RPC=http://127.0.0.1:8646 ./script/demo-anvil.sh
 ```
 
+### Full local stack + automated judge walkthrough
+
+```bash
+./script/local-stack.sh          # anvil :8645 → contracts → local Reactive emulation + relayer → console on :3011
+cd frontend && node e2e/walkthrough.mjs   # drives every flow in headless Chrome, checks chain state, saves screenshots
+cd .. && ./script/local-stack.sh stop     # stops only the processes it started (PIDs in .local-stack/)
+```
+On anvil the Reactive Network is emulated: `DeployLocalReactive.s.sol` etches a mock system contract at `0x8888…`
+and deploys the real `MandateSentinelReactive` + `MandateSentinelCallback`; `frontend/scripts/reactive-relayer.mjs`
+feeds PoolManager `Swap` logs into the RSC's `react()` and delivers its callbacks, exactly as the Reactive VM would.
+Step-by-step script with expected results: [docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md).
+
 ### Frontend (judge console)
 
 ```bash
 cd frontend && npm install && npm run sync     # copies ABIs + deployments/*.json
 NEXT_PUBLIC_ANVIL_RPC=http://127.0.0.1:8645 npm run dev
 ```
-On anvil, pick "Act as…" (owner/LP, curator, random attacker). These are the public anvil dev keys, so no wallet is needed.
-On Sepolia, connect an injected wallet. Panels: live mandate/position visualiser (band, range, spot, EMA), curator
+On anvil, pick an account (owner/LP, curator, random attacker, fresh LP) or "Injected wallet". The anvil ones are public dev
+keys, so no wallet is needed. On Sepolia, connect an injected wallet: wrong-network detection with a one-click switch,
+inputs are validated (amount format, balance, allowance, shares), double submits are locked out, and the chosen wallet
+survives a page refresh. Panels: live mandate/position visualiser (band, range, spot, EMA), curator
 console with client-side pre-flight that mirrors `MandateLib`, one-click red-team attacks (simulated first, then
-broadcast), LP vault (mint test tokens, deposit, withdraw), governance countdown, on-chain event feed.
+broadcast; the verdict is read from the receipt events), LP vault (mint test tokens, deposit, withdraw), trader (swaps
+through the v4 router), Reactive watchdog panel, governance and curator-key timelocks, anvil time travel, on-chain event feed.
 
 ## Tests
 
 ```
-test/MandateHook.t.sol        66  unit + red-team + governance + breakers (real PoolManager/PositionManager/router)
-test/Reactive.t.sol           14  RSC subscriptions, shock detection, cron, callback auth, e2e swap→react→callback→freeze
+test/MandateHook.t.sol        69  unit + red-team + governance + breakers (real PoolManager/PositionManager/router)
+test/Reactive.t.sol           16  RSC subscriptions, shock detection, cron, callback auth, e2e swap→react→callback→freeze
 test/MandateLib.t.sol          7  validation codes, isTighter on every dimension, fuzzed transitivity/band containment
 test/MandateHookFuzz.t.sol     5  deposit→withdraw never profits, intents never leave the band, turnover budget, value conservation
 test/invariant/                6  invariants over 64×50 random deposit/withdraw/swap/rebalance/warp sequences:
@@ -152,15 +169,15 @@ Deploy: `CHAIN=sepolia KEY_FILE=/path/to/key ./script/deploy-testnet.sh` (reads 
 | Original idea (30%) | Bounded curator permissions + strike/quarantine stolen-key detector + asymmetric timelock: listed by Atrium as unexplored white space |
 | Unique execution (25%) | Hook-as-vault with external liquidity blocked; EIP-712 intents with 7702/1271 support; EMA oracle in `afterSwap`; Reactive cross-chain watchdog |
 | Impact (20%) | Makes curated liquidity safe to delegate: LPs keep exit rights and notice periods, curators can prove they never overstepped |
-| Functionality (15%) | 99 tests incl. invariants; scripted anvil and canonical-PoolManager fork demos; working console |
+| Functionality (15%) | 104 tests incl. invariants; scripted anvil and canonical-PoolManager fork demos; working console |
 | Presentation (10%) | Red-team console, demo script in ARCHITECTURE.md §11 |
 
 ## Known limitations (honest)
 
 * The EMA is a linear time-weighted approximation, not a manipulation-proof oracle. Sustained multi-block
   manipulation can move it, though the band still bounds what the curator can do.
-* Drawdown is measured in token1 terms, so it also trips on market crashes. That is intended policy (stop active
-  management in a crash) and it is configurable.
+* Drawdown is measured in the configured quote token (`Config.quoteIsToken0`, e.g. USDC) at the EMA price, so it
+  also trips on market crashes. That is intended policy (stop active management in a crash).
 * The curator cannot swap to rebalance inventory: leftovers sit idle until the next rebalance. One pool per hook,
   ERC-20 only.
 * Because the pool only holds vault liquidity, prices outside the vault range have no liquidity (by design for a curated pool).

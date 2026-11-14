@@ -32,7 +32,7 @@ contract ReactiveSentinelTest is MandateTestBase {
         sys = MockReactiveSystem(payable(SYSTEM));
         proxy = new MockReactiveSystem();
         rsc = new MandateSentinelReactive(
-            address(this), ORIGIN, address(poolManager), PoolId.unwrap(pid), ORIGIN, 300, 20, CRON100
+            address(this), ORIGIN, address(poolManager), PoolId.unwrap(pid), ORIGIN, 300, 20, CRON100, int24(0)
         );
         cb = new MandateSentinelCallback(IPayable(payable(address(proxy))), address(rsc), IMandateHookSentinel(address(hook)));
         rsc.setRecipient(address(cb));
@@ -104,6 +104,24 @@ contract ReactiveSentinelTest is MandateTestBase {
         assertEq(bytes4(c.payload), MandateSentinelCallback.onShock.selector);
     }
 
+    /// Regression: the first swap after deployment used to only set the anchor, so a single large dump was missed.
+    function test_firstLargeSwapIsShock() public {
+        IReactive.LogRecord memory l = _swapLog(-450, 100);
+        vm.prank(SYSTEM);
+        rsc.react(l);
+        assertEq(rsc.shocks(), 1);
+        assertEq(sys.callbackCount(), 1);
+    }
+
+    /// Regression: a big move after a long quiet period must compare against the last price, not be swallowed.
+    function test_largeMoveAfterQuietPeriodIsShock() public {
+        vm.startPrank(SYSTEM);
+        rsc.react(_swapLog(-100, 100));
+        rsc.react(_swapLog(-500, 1000)); // window long expired; anchor rolls to -100 then 400-tick move
+        vm.stopPrank();
+        assertEq(rsc.shocks(), 1);
+    }
+
     function test_slowDriftOutsideWindowIsNotShock() public {
         vm.startPrank(SYSTEM);
         rsc.react(_swapLog(0, 100));
@@ -165,8 +183,7 @@ contract ReactiveSentinelTest is MandateTestBase {
         }
         assertTrue(found);
         vm.startPrank(SYSTEM);
-        rsc.react(_swapLog(0, block.number - 1 > 0 ? block.number - 1 : 0)); // anchor at pre-swap tick
-        rsc.react(rec);
+        rsc.react(rec); // anchor was seeded with the pool price at deploy (tick 0)
         vm.stopPrank();
         assertEq(sys.callbackCount(), 1);
 

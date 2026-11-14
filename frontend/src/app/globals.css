@@ -25,3 +25,6 @@ input { width:110px; } label { display:flex; flex-direction:column; gap:4px; col
 .lb::before { background:rgba(61,220,151,.4); } .lp::before { background:var(--pink); } .lx::before { background:var(--blue); } .ls::before { background:#fff; } .le::before { background:#ffcc4d; }
 footer { margin-top:18px; font-size:12px; word-break:break-all; }
 @media (max-width:900px) { .cols,.status,.grid4 { grid-template-columns:1fr 1fr; } }
+.banner { background:#3a1620; border:1px solid var(--bad); color:#ffd6d8; border-radius:10px; padding:10px 14px; margin-bottom:12px; display:flex; gap:12px; align-items:center; justify-content:space-between; }
+.busy { position:fixed; bottom:16px; right:16px; background:#1d2331; border:1px solid var(--pink); border-radius:10px; padding:10px 14px; z-index:10; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; } .small { font-size:12px; } h3 { font-size:14px; margin:14px 0 4px; } input.wide { width:200px; }

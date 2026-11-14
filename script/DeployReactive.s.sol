@@ -33,7 +33,8 @@ contract DeployRSC is Script {
             dest,
             uint24(vm.envOr("SHOCK_TICKS", uint256(300))),
             uint64(vm.envOr("WINDOW_BLOCKS", uint256(50))),
-            cron ? CRON1000 : 0
+            cron ? CRON1000 : 0,
+            int24(dep.readInt(".centreTick"))
         );
         vm.stopBroadcast();
         console2.log("MandateSentinelReactive (Lasna)", address(rsc));

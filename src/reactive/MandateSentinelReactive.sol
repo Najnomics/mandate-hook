@@ -29,8 +29,8 @@ contract MandateSentinelReactive is AbstractReactive {
 
     address public recipient; // MandateSentinelCallback on the destination chain
 
-    bool public anchorSet;
     int24 public anchorTick;
+    int24 public lastTick;
     uint256 public anchorBlock;
     uint256 public shocks;
     uint256 public heartbeats;
@@ -50,8 +50,11 @@ contract MandateSentinelReactive is AbstractReactive {
         uint256 destinationChainId_,
         uint24 shockTicks_,
         uint64 windowBlocks_,
-        uint256 cronTopic0_
+        uint256 cronTopic0_,
+        int24 initialTick_
     ) payable {
+        anchorTick = initialTick_; // seeded with the pool's price at deploy so the very first swap can be a shock
+        lastTick = initialTick_;
         owner = owner_;
         originChainId = originChainId_;
         poolManager = poolManager_;
@@ -91,23 +94,21 @@ contract MandateSentinelReactive is AbstractReactive {
         }
     }
 
+    /// @dev Shock = |tick - anchor| >= shockTicks, where the anchor is never older than `windowBlocks`. When the
+    ///      window expires the anchor rolls to the last price seen *before* this swap, so a single large move after a
+    ///      quiet period is caught, while slow drift (many small moves spread over windows) is not.
     function _onTick(int24 tick, uint256 blockNumber) internal {
         swapsSeen++;
-        if (!anchorSet || blockNumber > anchorBlock + windowBlocks) {
-            // Window expired: the move has to happen *within* the window to count as a shock.
-            if (anchorSet && _absDiff(tick, anchorTick) >= shockTicks) {
-                _shock(tick, blockNumber);
-            }
-            anchorSet = true;
-            anchorTick = tick;
+        if (blockNumber > anchorBlock + windowBlocks) {
+            anchorTick = lastTick;
             anchorBlock = blockNumber;
-            return;
         }
         if (_absDiff(tick, anchorTick) >= shockTicks) {
             _shock(tick, blockNumber);
             anchorTick = tick;
             anchorBlock = blockNumber;
         }
+        lastTick = tick;
     }
 
     function _shock(int24 tick, uint256 blockNumber) internal {

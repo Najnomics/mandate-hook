@@ -21,3 +21,6 @@ deployer.*
 .env.*
 frontend/.next/
 frontend/node_modules/
+.local-stack/
+docs/demo/build/
+*.tsbuildinfo
