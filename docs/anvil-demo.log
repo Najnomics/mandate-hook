@@ -1,0 +1,112 @@
+=================== deploy ===================
+== Logs ==
+  MandateHook 0x2bDb692A7253098Eb3147d4dB6Ca565Ce69E3a40
+  poolId
+  0x97cda7d376e9170b2ee024db5ef3a8224fd5ab60fd43db0404b1f628f3782c8a
+
+
+=================== swaps ===================
+  ---- status after swaps
+  range [-81300, -78900]  spot -80100  ema -80100
+  liquidity 18781156120502058947002  nav/share 2122922043167993  hwm 2122922043167993
+  strikes 0  quarantined false  drawdownTripped false  frozenUntil 0
+  epoch rebalances 0 shift 0  total rebalances 0 violations 0
+   ...time +400s
+
+=================== rebalance ===================
+  Curator signs on-mandate intent; keeper relays
+  executed: true violation: 0
+  ---- status after rebalance
+  range [-81000, -79200]  spot -80100  ema -80100
+  liquidity 24870518529494717812811  nav/share 2124197858000697  hwm 2124197858000697
+  strikes 0  quarantined false  drawdownTripped false  frozenUntil 0
+  epoch rebalances 1 shift 0  total rebalances 1 violations 0
+
+=================== redteam ===================
+  RED TEAM: stolen curator key tries to park liquidity far below the band (dump range)
+    executed: false violation code: 2
+  RED TEAM: stolen key tries an ultra-narrow range (max fee capture / easy to push out of range)
+    executed: false violation code: 3
+    quarantined: true
+  ---- status after redteam
+  range [-81000, -79200]  spot -80100  ema -80100
+  liquidity 24870518529494717812811  nav/share 2124197858000697  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped false  frozenUntil 0
+  epoch rebalances 1 shift 0  total rebalances 1 violations 2
+
+=================== loosen ===================
+  Owner proposes a LOOSER mandate -> queued; ETA: 1794667316
+  ---- status after loosen
+  range [-81000, -79200]  spot -80100  ema -80100
+  liquidity 24870518529494717812811  nav/share 2124197858000697  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped false  frozenUntil 0
+  epoch rebalances 1 shift 0  total rebalances 1 violations 2
+   ...time +1800s
+
+=================== swaps ===================
+  ---- status after swaps
+  range [-81000, -79200]  spot -80100  ema -80100
+  liquidity 24870518529494717812811  nav/share 2124197858000697  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped false  frozenUntil 0
+  epoch rebalances 1 shift 0  total rebalances 1 violations 2
+   ...time +2000s
+
+=================== executeMandate ===================
+  Looser mandate executed after exit window, bandLower: -116100
+  ---- status after executeMandate
+  range [-81000, -79200]  spot -80100  ema -80100
+  liquidity 24870518529494717812811  nav/share 2124197858000697  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped false  frozenUntil 0
+  epoch rebalances 0 shift 0  total rebalances 1 violations 2
+
+=================== sentinel ===================
+  Reactive callback (local relay) delivered; freezeReason: 1
+  ---- status after sentinel
+  range [-81000, -79200]  spot -80100  ema -80100
+  liquidity 24870518529494717812811  nav/share 2124197858000697  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped false  frozenUntil 1794669321
+  epoch rebalances 0 shift 0  total rebalances 1 violations 2
+
+=================== exit ===================
+  LP withdrew half while breaker active. amount0/amount1: 30027968492605967829558 9982401147402453533
+  ---- status after exit
+  range [-81000, -79200]  spot -80100  ema -80100
+  liquidity 12435259264747358907068  nav/share 2125473672915582  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped false  frozenUntil 1794669323
+  epoch rebalances 0 shift 0  total rebalances 1 violations 2
+   ...time +2000s
+
+=================== crash ===================
+  Crash swap done, spot tick: -80874
+  ---- status after crash
+  range [-81000, -79200]  spot -80874  ema -80100
+  liquidity 12435259264747358907068  nav/share 2125473672915582  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped false  frozenUntil 1794669323
+  epoch rebalances 0 shift 0  total rebalances 1 violations 2
+   ...time +400s
+
+=================== crash ===================
+  Crash swap done, spot tick: -80958
+  ---- status after crash
+  range [-81000, -79200]  spot -80958  ema -80874
+  liquidity 12435259264747358907068  nav/share 2011543149323203  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped false  frozenUntil 1794669323
+  epoch rebalances 0 shift 0  total rebalances 1 violations 2
+   ...time +400s
+
+=================== checkpoint ===================
+  ---- status after checkpoint
+  range [-81000, -79200]  spot -80958  ema -80958
+  liquidity 12435259264747358907068  nav/share 1995535040691197  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped true  frozenUntil 1794669323
+  epoch rebalances 0 shift 0  total rebalances 1 violations 2
+
+=================== exit ===================
+  LP withdrew half while breaker active. amount0/amount1: 30013984246302983913178 230869124958643614
+  ---- status after exit
+  range [-81000, -79200]  spot -80958  ema -80958
+  liquidity 6217629632373679454197  nav/share 1998457609211114  hwm 2124197858000697
+  strikes 2  quarantined true  drawdownTripped true  frozenUntil 1794669323
+  epoch rebalances 0 shift 0  total rebalances 1 violations 2
+
+Demo complete. Deployment: deployments/31337.json
