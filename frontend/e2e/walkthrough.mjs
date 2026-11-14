@@ -70,6 +70,28 @@ await page.addInitScript(() => {
     },
   };
 });
+if (VIDEO) await page.addInitScript(() => {
+  let pos = [640, 360];
+  try { pos = JSON.parse(sessionStorage.getItem("__cp") || "[640,360]"); } catch {}
+  const mk = () => {
+    let c = document.getElementById("__cur");
+    if (c) return c;
+    c = document.createElement("div"); c.id = "__cur";
+    c.innerHTML = '<svg width="28" height="28" viewBox="0 0 24 24"><path d="M3 2l7 19 2.6-7.4L20 11z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    Object.assign(c.style, { position: "fixed", left: pos[0] + "px", top: pos[1] + "px", zIndex: 2147483647, pointerEvents: "none", transform: "translate(-4px,-3px)", filter: "drop-shadow(0 2px 3px #000a)" });
+    document.documentElement.appendChild(c); return c;
+  };
+  window.__ripple = (x, y) => {
+    const r = document.createElement("div");
+    Object.assign(r.style, { position: "fixed", left: x - 20 + "px", top: y - 20 + "px", width: "40px", height: "40px", borderRadius: "50%", border: "3px solid #ff4fa3", background: "rgba(255,79,163,.3)", zIndex: 2147483646, pointerEvents: "none", transition: "transform .5s ease-out, opacity .5s ease-out" });
+    document.documentElement.appendChild(r);
+    requestAnimationFrame(() => requestAnimationFrame(() => { r.style.transform = "scale(1.9)"; r.style.opacity = "0"; }));
+    setTimeout(() => r.remove(), 700);
+  };
+  document.addEventListener("mousemove", (e) => { const c = mk(); c.style.left = e.clientX + "px"; c.style.top = e.clientY + "px"; pos = [e.clientX, e.clientY]; try { sessionStorage.setItem("__cp", JSON.stringify(pos)); } catch {} }, true);
+  document.addEventListener("mousedown", (e) => window.__ripple(e.clientX, e.clientY), true);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mk); else mk();
+});
 page.on("pageerror", (e) => console.log("  [pageerror]", e.message));
 page.on("crash", () => console.log("  [page crashed]"));
 page.on("close", () => console.log("  [page closed]"));
@@ -84,14 +106,39 @@ const logCount = async () => Number(await tid("log").getAttribute("data-total"))
 let shotN = 0;
 async function shot(name) { const f = path.join(SHOTS, `${String(++shotN).padStart(2, "0")}-${name}.png`); await page.screenshot({ path: f, fullPage: !VIDEO }); flow.shots = [...(flow.shots ?? []), path.relative(ROOT, f)]; }
 async function focus(id) { await tid(id).scrollIntoViewIfNeeded(); await pace(500); }
-async function useWallet(label) { await tid("wallet").selectOption(label); await eventually(async () => (await text("whoami")).includes("·") && (await tid("wallet").inputValue()) === label, `wallet → ${label}`); await sleep(2200); await pace(600); }
-async function fill(id, v) { await tid(id).fill(v); await pace(250); }
-async function tt(id) { await focus(id); await tid(id).click(); await sleep(2500); }
+/** Video mode: glide the visible cursor to an element (smooth-scrolling it into view first). */
+async function cursorTo(loc) {
+  await loc.evaluate((el) => el.scrollIntoView({ behavior: "smooth", block: "center" }));
+  await sleep(750);
+  const b = await loc.boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.move(x, y, { steps: 28 });
+  await sleep(300);
+  return { x, y };
+}
+async function clickLoc(loc) {
+  if (!VIDEO) return loc.click();
+  await cursorTo(loc);
+  await page.mouse.down(); await sleep(110); await page.mouse.up();
+  await sleep(400);
+}
+async function selectLoc(loc, value) {
+  if (VIDEO) { const { x, y } = await cursorTo(loc); await page.evaluate(([a, b]) => window.__ripple(a, b), [x, y]); await sleep(400); }
+  await loc.selectOption(value);
+}
+async function useWallet(label) { await selectLoc(tid("wallet"), label); await eventually(async () => (await text("whoami")).includes("·") && (await tid("wallet").inputValue()) === label, `wallet → ${label}`); await sleep(2200); await pace(600); }
+async function fill(id, v) {
+  if (!VIDEO) return tid(id).fill(v);
+  await clickLoc(tid(id));
+  await page.keyboard.press("Control+A"); await sleep(150);
+  if (v === "") await page.keyboard.press("Backspace"); else await page.keyboard.type(v, { delay: 85 });
+  await sleep(450);
+}
+async function tt(id) { await clickLoc(tid(id)); await sleep(2500); }
 /** Click an action and wait for its final ✓/✗ log line; returns that line. */
 async function act(id, { expect = "✓", ms = 30000 } = {}) {
-  await focus(id);
   const before = await logCount();
-  await tid(id).click();
+  await clickLoc(tid(id));
   const end = Date.now() + ms; let line = "";
   while (Date.now() < end) {
     const n = await logCount();
@@ -100,7 +147,7 @@ async function act(id, { expect = "✓", ms = 30000 } = {}) {
   }
   await sleep(2300); // one poll interval so the UI has refreshed after the receipt
   check(line.includes(expect), `${id}: ${line.replace(/^\S+\s+/, "") || "(no result)"}`);
-  await pace(900);
+  await pace(1600); // let viewers read the result toast / status bar
   return line;
 }
 const ui = { range: () => stat("range"), strikes: () => stat("strikes"), breaker: () => stat("breaker"), curator: () => stat("curator") };
@@ -163,32 +210,36 @@ try {
   if (!VIDEO) await openApp();
   await assertVault("read-only dashboard");
   await shot("landing-readonly");
+  if (VIDEO) { for (const id of ["stat-price", "stat-strikes", "stat-breaker", "stat-range"]) { await cursorTo(tid(id)); await sleep(900); } }
+  await segment("wrongnet");
   await useWallet(INJ);
   await eventually(async () => (await tid("wrong-network").count()) === 1, "wallet on chain 1 → wrong-network banner shown");
   check(await tid("deposit").isDisabled(), "actions disabled on wrong network");
   await shot("wrong-network");
   await pace(1500);
-  await page.getByRole("button", { name: "Switch network" }).click();
+  await clickLoc(page.getByRole("button", { name: "Switch network" }));
   await eventually(async () => (await tid("wrong-network").count()) === 0, "Switch network → banner gone (wallet_switchEthereumChain)");
   check((await text("whoami")).startsWith(LP.slice(0, 6)), `injected account ${LP.slice(0, 6)}… connected`);
 
   // --------------------------------------------------------------- 2. LP deposit / withdraw + edge cases
   begin("2. LP deposit / withdraw with input validation, double submit and refresh");
-  await segment("lp");
+  await segment("lp_errors");
   await fill("dep-weth", "1"); await fill("dep-usdc", "3000");
   await act("deposit", { expect: "insufficient balance" });
   for (const [v, err] of [["abc", "not a valid number"], ["-1", "not a valid number"], ["0", "greater than 0"], ["", "enter an amount"], ["1.0000000000000000001", "not a valid number"]]) {
-    await fill("dep-weth", v); await tid("deposit").click(); await sleep(300);
+    await fill("dep-weth", v); await clickLoc(tid("deposit")); await sleep(VIDEO ? 1300 : 300);
     check((await topLog()).includes(err), `bad input "${v}" → ${err}`);
   }
   await shot("bad-input");
+  await segment("lp_deposit");
   await act("mint");
   await fill("dep-weth", "1"); await fill("dep-usdc", "3000");
   await act("deposit", { expect: "not approved" });
   await act("approve");
   const blk = await pc.getBlockNumber();
   const sh0 = await chain.shares(LP);
-  await focus("deposit");
+  if (VIDEO) { const { x, y } = await cursorTo(tid("deposit")); await page.evaluate(([a, b]) => { window.__ripple(a, b); setTimeout(() => window.__ripple(a, b), 120); }, [x, y]); }
+  else await focus("deposit");
   await tid("deposit").evaluate((b) => { b.click(); b.click(); }); // double submit in the same tick
   await eventually(async () => (await tid("busy").count()) === 0 && (await chain.shares(LP)) > sh0, "deposit confirmed");
   await sleep(2500);
@@ -197,9 +248,10 @@ try {
   const sh1 = await chain.shares(LP);
   await eventually(async () => (await text("balances")).includes(`Your shares: ${fmt2(sh1)}`), `UI shares = on-chain ${fmt2(sh1)}`);
   await shot("deposit-done");
-  await page.reload({ waitUntil: "networkidle" }); await tid("stat-range").waitFor();
+  await segment("lp_refresh");
+  await page.reload({ waitUntil: "networkidle" }); await pace(1500); await tid("stat-range").waitFor();
   await eventually(async () => (await text("whoami")).startsWith(LP.slice(0, 6)) && (await text("balances")).includes(`Your shares: ${fmt2(sh1)}`), "after page refresh: same wallet + same shares (persisted)");
-  await fill("wd-pct", "150"); await tid("withdraw").click(); await sleep(300);
+  await fill("wd-pct", "150"); await clickLoc(tid("withdraw")); await sleep(VIDEO ? 1500 : 300);
   check((await topLog()).includes("(0, 100]"), "withdraw 150% rejected client-side");
   await fill("wd-pct", "50"); await act("withdraw");
   const sh2 = await chain.shares(LP);
@@ -214,7 +266,7 @@ try {
   begin("3. Curator signed rebalance (keeper relays)");
   await segment("rebalance");
   await useWallet(CURATOR);
-  await focus("lo"); await page.getByRole("button", { name: "Centre on spot" }).click(); await pace(600);
+  await clickLoc(page.getByRole("button", { name: "Centre on spot" })); await pace(600);
   const lo = Number(await tid("lo").inputValue()), hi = Number(await tid("hi").inputValue());
   await eventually(async () => (await text("preflight")).includes("None"), "pre-flight says inside the mandate");
   await act("sign-relay");
@@ -224,13 +276,14 @@ try {
 
   // --------------------------------------------------------------- 4. violations, forged signature, quarantine
   begin("4. Stolen key: violations → strikes → quarantine; forged signature; key rotation");
-  await segment("violations");
+  await segment("redteam");
   await useWallet(ATTACKER); // relays intents signed with the real curator key
   await act("rt-outofband", { expect: "OutOfBand → strike" }); await assertVault("strike 1 (OutOfBand)");
   check((await chain.state()).strikes === 1 && (await chain.lastViolation()) === 2, "chain: strikes = 1, reason OutOfBand");
   await act("rt-narrow", { expect: "BadWidth → strike recorded → curator QUARANTINED" }); await assertVault("strike 2 (BadWidth) → QUARANTINED");
   check((await chain.state()).quarantined === true && (await chain.lastViolation()) === 3, "chain: quarantined, reason BadWidth");
   await shot("quarantined");
+  await segment("forged");
   const s = await chain.state();
   await act("rt-forged", { expect: "InvalidSignature" });
   const s2 = await chain.state();
@@ -240,13 +293,14 @@ try {
 
   await segment("rotate");
   await useWallet(OWNER);
-  await fill("new-curator", "not-an-address"); await tid("propose-curator").click(); await sleep(300);
+  await fill("new-curator", "not-an-address"); await clickLoc(tid("propose-curator")); await sleep(VIDEO ? 1500 : 300);
   check((await topLog()).includes("not a valid address"), "invalid curator address rejected");
   await fill("new-curator", CURATOR_ADDR); await act("propose-curator");
   await eventually(async () => (await tid("pending-curator").count()) === 1 && (await tid("accept-curator").isDisabled()), "accept disabled until the exit window passes");
   await shot("curator-timelock");
   await tt("tt-1h");
   await act("accept-curator"); await assertVault("key re-accepted: strikes 0, active");
+  await segment("more_violations");
   await useWallet(ATTACKER);
   await act("rt-wide", { expect: "BadWidth → strike" }); check((await chain.lastViolation()) === 3, "whole band → BadWidth");
   await act("rt-misaligned", { expect: "BadRange → strike recorded → curator QUARANTINED" }); check((await chain.lastViolation()) === 1, "misaligned ticks → BadRange");
@@ -255,9 +309,9 @@ try {
 
   // --------------------------------------------------------------- 5. governance
   begin("5. Governance: tighten instantly, loosen behind the exit window; turnover budgets");
-  await segment("governance");
+  await segment("turnover");
   await useWallet(CURATOR);
-  await page.getByRole("button", { name: "Centre on spot" }).click(); await act("sign-relay");
+  await clickLoc(page.getByRole("button", { name: "Centre on spot" })); await act("sign-relay");
   await useWallet(ATTACKER); await act("rt-jump", { expect: "TurnoverShift → strike" });
   check((await chain.lastViolation()) === 5, "centre jump beyond the shift budget → TurnoverShift");
   await useWallet(OWNER);
@@ -274,6 +328,7 @@ try {
   await act("sign-relay", { expect: "TurnoverCount → strike recorded → curator QUARANTINED" });
   check((await chain.lastViolation()) === 4, "one move too many → TurnoverCount (2nd strike → quarantine)");
   await assertVault();
+  await segment("loosen");
   await useWallet(OWNER);
   await act("loosen");
   await eventually(async () => (await tid("pending").count()) === 1, "looser mandate queued, countdown visible");
@@ -292,14 +347,16 @@ try {
   begin("6. Reactive sentinel: price shock → callback → freeze; LP exits while frozen");
   await segment("reactive");
   const rec0 = await pc.readContract({ address: dep.callback, abi: cbAbi, functionName: "shocksReceived" });
-  await tid("swap-side").selectOption("weth"); await fill("swap-amt", "8");
+  await selectLoc(tid("swap-side"), "weth"); await fill("swap-amt", "8");
   await act("swap");
   await eventually(async () => (await pc.readContract({ address: dep.callback, abi: cbAbi, functionName: "shocksReceived" })) > rec0, "relayer: RSC saw the Swap log, callback delivered", 30000);
   await eventually(async () => (await ui.breaker()).startsWith("Sentinel") && Number((await chain.state()).freezeReason) === 1, "UI + chain: breaker = Sentinel");
   await eventually(async () => Number(await stat("rsc-received")) === Number(rec0) + 1, "UI reactive panel shows the delivered callback");
   check(await tid("deposit").isDisabled(), "deposits paused while frozen");
   await shot("sentinel-frozen");
-  await useWallet(CURATOR); await page.getByRole("button", { name: "Centre on spot" }).click();
+  await segment("frozen");
+  if (VIDEO) { await cursorTo(tid("deposit")); await sleep(1200); }
+  await useWallet(CURATOR); await clickLoc(page.getByRole("button", { name: "Centre on spot" }));
   await act("sign-relay", { expect: "Frozen" });
   await useWallet(INJ);
   const shF = await chain.shares(LP);
@@ -318,6 +375,7 @@ try {
   await act("checkpoint");
   await eventually(async () => (await chain.state()).drawdownTripped === true && (await ui.breaker()).startsWith("Drawdown"), "chain drawdownTripped = true, UI breaker = Drawdown");
   await shot("drawdown-tripped");
+  await segment("drawdown_exit");
   await useWallet(INJ); await fill("wd-pct", "100"); await act("withdraw");
   check((await chain.shares(LP)) === 0n, "LP fully exited while the drawdown breaker is active");
   await useWallet(CURATOR); await act("reset-breaker", { expect: "OwnableUnauthorizedAccount" });

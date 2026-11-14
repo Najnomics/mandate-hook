@@ -6,7 +6,15 @@ injected EIP-1193 wallet (anvil account #5, the "MetaMask" user) plus the anvil 
 action it reads the chain with viem and asserts that the UI shows the same thing**.
 
 **Last run:** 7 / 7 flows passed, 106 checks, 0 failures (`docs/judge-walkthrough/results.json`).
-**Narrated video of this walkthrough (4:51):** [`docs/demo/mandate-hook-demo.mp4`](demo/mandate-hook-demo.mp4)
+**Narrated video of this walkthrough (6:06):** [`docs/demo/mandate-hook-demo.mp4`](demo/mandate-hook-demo.mp4)
+(also zipped as [`docs/demo/mandate-hook-demo.zip`](demo/mandate-hook-demo.zip)). It is one continuous live recording
+of the real console with a visible cursor, typed inputs and live state updates. Each narration segment is aligned to
+its slice of the recording, with at most 2x speed-up. `docs/demo/frame-check.py` samples a frame every 5 s and checks
+that consecutive frames in the demo section differ: 56/56 pairs changed, minimum 0.42% of pixels, median 18%.
+
+Rebuild the video: `./script/local-stack.sh`, then `python docs/demo/tts.py` (Kokoro TTS), then
+`cd frontend && VIDEO=1 NARRATION=../docs/demo/build/segments.json node e2e/walkthrough.mjs`, then
+`python docs/demo/make-video.py && python docs/demo/frame-check.py`.
 
 ## 0. Setup (about 1 minute)
 
@@ -28,7 +36,7 @@ The Reactive sentinel trips on a ≥ 300-tick move within 50 blocks.
 ## 1. Landing page and wrong-network guard
 | # | Action | Expected |
 |---|---|---|
-| 1.1 | Open the console (no wallet) | Read-only dashboard: price, spot/EMA tick, NAV vs HWM, strikes `0 / 2`, curator `active`, breaker `armed`, range, band. Matches `MandateLens.getVaultState`. |
+| 1.1 | Open the console (no wallet) | Read-only dashboard (the status bar stays pinned while scrolling; every ✓/✗ result also pops up as a toast): price, spot/EMA tick, NAV vs HWM, strikes `0 / 2`, curator `active`, breaker `armed`, range, band. Matches `MandateLens.getVaultState`. |
 | 1.2 | Wallet → **Injected wallet** (wallet on chain 1) | Red banner "Wallet is on chain 1, this deployment is on Anvil (31337)". Every action button is disabled. |
 | 1.3 | **Switch network** | `wallet_switchEthereumChain` → banner disappears, header shows `0x9965…` · visitor. |
 

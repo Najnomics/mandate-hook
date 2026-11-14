@@ -65,8 +65,14 @@ export default function Console() {
   const lock = useRef(false);
 
   const [logTotal, setLogTotal] = useState(0);
+  const [toast, setToast] = useState<{ text: string; ok: boolean; id: number } | null>(null);
   const say = (m: string) => {
     setLogTotal((n) => n + 1);
+    if (/[✓✗]/.test(m)) {
+      const id = Date.now();
+      setToast({ text: m, ok: m.includes("✓"), id });
+      setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 6000);
+    }
     setLog((l) => [`${new Date().toLocaleTimeString("en-GB")}  ${m}`, ...l].slice(0, 60));
   };
   const wethIs0 = dep ? dep.token0.toLowerCase() === dep.weth.toLowerCase() : true;
@@ -291,6 +297,7 @@ export default function Console() {
       )}
       {readErr && <div className="banner" data-testid="read-error">Cannot read chain: {readErr}</div>}
       {busy && <div className="busy" data-testid="busy">⏳ {busy}…</div>}
+      {toast && !busy && <div className={`toast ${toast.ok ? "ok" : "err"}`} data-testid="toast">{toast.text}</div>}
 
       {st && mandate && (
         <>

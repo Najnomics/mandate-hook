@@ -11,7 +11,7 @@ UHI11 (Uniswap Hook Incubator) · theme: **Active Management & Curation** · whi
 
 **Status:** unaudited hookathon MVP. 104 Foundry tests passing (unit, fuzz, invariant, Reactive e2e). Every judge flow is
 driven through the real UI in headless Chrome with on-chain checks ([docs/JUDGE_WALKTHROUGH.md](docs/JUDGE_WALKTHROUGH.md),
-[demo video](docs/demo/mandate-hook-demo.mp4)). Full scripted
+[demo video, 6 min](docs/demo/mandate-hook-demo.mp4), [zip](docs/demo/mandate-hook-demo.zip)). Full scripted
 demo runs on a local anvil chain and on a **fork of Unichain Sepolia against the canonical v4 PoolManager**.
 Live testnet addresses: see [Deployments](#deployments).
 
